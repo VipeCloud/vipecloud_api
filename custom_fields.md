@@ -33,9 +33,13 @@ only when it is an id the authenticated user may set:
 
 - **contact, account, opportunity:** a live record of that type that the
   authenticated user can access.
-- **user:** an active user of your account. Any user of the account may set
-  any active user, the same as choosing a record owner. A deleted or paused
-  user, or a user of another account, is not stored.
+- **user:** an active user of your account whom the authenticated user can
+  see. An Admin sees every active user; a Manager or Member sees themselves
+  and the active teammates on teams that let members see other members.
+  Sending back the value a record already holds is accepted even if the
+  authenticated user cannot see that user, as long as that user is still
+  active. A deleted or paused user, or a user of another account, is not
+  stored.
 
 When a user is deleted and their records are transferred to a teammate, user
 Lookup values that named them are moved to that teammate. Values still naming
