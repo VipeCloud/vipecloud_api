@@ -161,6 +161,8 @@ DELETE /contacts/:id
 ```
 If the contact cannot be found, or has already been deleted, a 422 will be returned with the message 'No contact was found'. Upon successful deletion of a contact, a status of success will be returned.
 
+A user can delete only contacts they can see in VipeCloud: their own contacts, and the contacts of teammates on a team that shares member data. Account admins can delete any contact in the account. A request to delete any other contact gets the same 422 response as a contact that cannot be found.
+
 Example error response
 ```
 {
