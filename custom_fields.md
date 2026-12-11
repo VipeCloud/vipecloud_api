@@ -21,6 +21,31 @@ The response to this GET will be an array of your account custom fields.
 }
 ```
 
+#### Lookup fields
+A Lookup field (`field_type` "Lookup") points at one contact, account,
+opportunity or user of your account, chosen when the field is set up in
+VipeCloud. Its value is that target's id: a contact id, an account id, an
+opportunity id, or the user id of a user in your account.
+
+`GET /contacts` returns the stored id. A value written to a Lookup field
+(contact create or update, or an automation's "custom_field" action) is stored
+only when it is an id the authenticated user may set:
+
+- **contact, account, opportunity:** a live record of that type that the
+  authenticated user can access.
+- **user:** an active user of your account whom the authenticated user can
+  see. An Admin sees every active user; a Manager or Member sees themselves
+  and the active teammates on teams that let members see other members.
+  Sending back the value a record already holds is accepted even if the
+  authenticated user cannot see that user, as long as that user is still
+  active. A deleted or paused user, or a user of another account, is not
+  stored.
+
+When a user is deleted and their records are transferred to a teammate, user
+Lookup values that named them are moved to that teammate. Values still naming
+a deleted user when their data is purged, or a user who moves to another
+account, are cleared.
+
 #### Errors
 
 HTTP | `message` | When
