@@ -149,9 +149,9 @@ Status | error_code | Meaning
 422 | `image_too_large` | The image is larger than 40 megapixels. Resize it and retry.
 422 | `image_processing_failed` | The image was fetched but could not be decoded or resized; it may be truncated or corrupt.
 422 | `invalid_url_scheme` | Only `http://` and `https://` URLs are fetched.
-422 | `record_not_found` | The user was deactivated or removed while the photo was being processed.
-500 | `attach_failed` | The photo could not be stored. Retry the request.
-500 | `temp_path_failed` | The server could not prepare the download. Retry the request.
+422 | `record_not_found` | The record no longer exists in this account, or was removed while the request was being processed.
+500 | `attach_failed` | An unexpected error occurred while storing the photo. Try again.
+500 | `temp_path_failed` | The server could not allocate a temporary file. Try again.
 
 The `error_hint` text is a plain-language explanation and may be reworded; match on `error_code`.
 
