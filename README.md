@@ -46,7 +46,7 @@ An API key can be limited to some of what its user can do: open **Limits** next 
 
 *View contacts* and *View CRM records* can also be limited to **Own records only** (the choice next to the permission). The key then reads only the records its user owns, and a request for other users' records returns the 403 below.
 
-Such a key is also checked on the contact a request names: a contact id in the path (`/contacts/:id`) or in `contacts_master_id` or `contact_id` (one id, a comma-separated list, or an array, at the top level or inside each record of a batch request) that names a contact the key cannot see returns the same 403. So does an id that is not a plain positive integer but starts like a number (for example `0123` or `12abc`).
+Such a key is also checked on the contact a request names: a contact id in the path (`/contacts/:id`) or in `contacts_master_id` or `contact_id` (one id, a comma-separated list, or an array, at the top level or inside each record of a batch request) that names a contact the key cannot see returns the same 403. So does an id that is not a plain positive integer but starts like a number (for example `0123` or `12abc`). It also gets the same 403 when a write would reach a contact it cannot see: adding or removing such a contact on a contact list, a task for it, or a contact create that matches it (or names another owner).
 
 A limited key used outside its limits returns **403**:
 
