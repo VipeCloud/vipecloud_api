@@ -1,4 +1,4 @@
-Users (GET / POST)
+Users (GET / POST / PUT)
 -------------
 ### GET all active users within your account
 
@@ -72,6 +72,88 @@ Optional query parameters:
   "digital_business_card_link" : "https://v.vipecloud.com/bcard/XXXX/first_name" // If configured
 }
 ```
+
+---
+
+### PUT set a user's profile photo from a URL
+
+```
+PUT /users/:id
+PATCH /users/:id
+```
+
+Sets the profile photo of user `:id` from an image URL. `PUT` and `PATCH` behave the same. To set your own photo you can also use `PUT /me` (see [Me](me.md)), which takes the same request and gives the same responses.
+
+VipeCloud fetches the image once, when the request is made, and stores two copies on its own CDN:
+
+- `full_size_photo_url`: the image at its original size, re-encoded.
+- `photo_url`: a version resized to 150px on its longest side, shown as the user's avatar.
+
+Both copies are re-encoded by VipeCloud, so the stored images are not byte-for-byte the file you supplied. The source URL is not stored and is never returned.
+
+#### Access Control
+- Any API key may set its own user's photo.
+- Setting another user's photo requires an account Admin whose role includes managing users. Other roles get a 403.
+- The user must be an active user in your account. Any other id returns 422 "User not found."
+- Keys of Read-only users cannot make this request, as for every write.
+
+#### Request Parameters
+
+`photo_url` is the only field accepted. Any other field returns a 422 naming it; nothing is changed.
+
+Attribute | Type | Required | Description
+--- | --- | --- | ---
+photo_url | string | **yes** | An `http://` or `https://` URL of a JPEG, PNG or GIF image, at most 2048 characters. The URL must be publicly readable without signing in (for a shared file, use a link anyone can open). The image can be at most 25MB and 40 megapixels (width × height).
+
+#### Sample Request
+```bash
+curl -X PUT https://v.vipecloud.com/api/v3.1/users/12345 \
+  -u "wiley.coyote@acme.com:YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "photo_url" : "https://example.com/photos/wiley.jpg" }'
+```
+
+#### Success Response (200)
+```json
+{
+  "status" : "success",
+  "user_id" : 12345,
+  "photo_url" : "https://cdn.vipecloud.com/...",
+  "full_size_photo_url" : "https://cdn.vipecloud.com/..."
+}
+```
+
+`GET /users/:id` and `GET /me` return the new `photo_url` straight away.
+
+#### Error Responses
+
+Errors use the standard shape, `{ "status" : "error", "message" : "..." }`. When the image itself could not be used, the response also carries `error_code` and `error_hint`, and the message reads "The photo could not be set (`error_code`): `error_hint`". The user's photo is unchanged after any error.
+
+Status | Message | Description
+--- | --- | ---
+422 | "A user id is required: PUT /users/{user_id}, or PUT /me for your own user." | `:id` is missing or is not a positive whole number
+422 | "Only photo_url can be updated through this endpoint. Unsupported field(s): ..." | The body has a field other than `photo_url`
+422 | "photo_url is required: an http(s) URL of a JPEG, PNG or GIF image." | `photo_url` is missing, empty or not a string
+422 | "photo_url must be at most 2048 characters." | `photo_url` is too long
+422 | "photo_url must be an http:// or https:// URL." | `photo_url` uses another scheme
+403 | "Only account admins can set another user's profile photo." | `:id` is another user and your key's user may not manage users
+422 | "User not found." | `:id` is not an active user in your account
+
+Error codes returned with `error_code` and `error_hint`:
+
+Status | error_code | Meaning
+--- | --- | ---
+422 | `download_failed` | The image could not be fetched: an HTTP error, a timeout, more than 25MB, or an address VipeCloud does not fetch from (private and local network addresses are refused).
+422 | `source_requires_authentication` | The URL returned a sign-in or consent page instead of the image. Make the file publicly readable and retry.
+422 | `not_an_image` | The URL returned something other than a JPEG, PNG or GIF image.
+422 | `image_too_large` | The image is larger than 40 megapixels. Resize it and retry.
+422 | `image_processing_failed` | The image was fetched but could not be decoded or resized; it may be truncated or corrupt.
+422 | `invalid_url_scheme` | Only `http://` and `https://` URLs are fetched.
+422 | `record_not_found` | The user was deactivated or removed while the photo was being processed.
+500 | `attach_failed` | The photo could not be stored. Retry the request.
+500 | `temp_path_failed` | The server could not prepare the download. Retry the request.
+
+The `error_hint` text is a plain-language explanation and may be reworded; match on `error_code`.
 
 ---
 

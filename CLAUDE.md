@@ -33,7 +33,7 @@ All endpoint documentation follows this pattern:
 - v3.1 accepts `agent_api`-type keys or basic `api`-type keys
 
 ### Conventions
-- v3.1 uses `POST /endpoint(/:id)` for both create and update.
+- v3.1 uses `POST /endpoint(/:id)` for both create and update, except where an endpoint documents `PUT` (email templates; a user's profile photo on `/users/:id` and `/me`).
 - v3.1 returns `200 OK` for successful sign-up form submission and successful POSTs in general; this is part of the locked contract — see "Stability tier" below.
 
 ## Stability tier
