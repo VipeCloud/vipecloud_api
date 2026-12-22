@@ -102,9 +102,9 @@ A Read-only user's API key can read data but cannot change it. These requests re
 
 Some roles, such as Lead Capture Manager, do not include every area. With such a user's API key:
 
+- Users whose role does not include contacts or CRM records get `403` with the message "Your role does not include this area." on every request to `/contacts`, `/contact_lists`, `/unsubscribes` and `/tasks`. The v3.0 API used by the Zapier integration refuses its contact and opportunity calls the same way.
 - Sending is refused with `403` when the role does not include it: `POST /emails` ("Your role does not include sending email to contacts."), `POST /texts` ("Your role does not include sending texts to contacts.") and launching a series through the v3.0 API used by the Zapier integration ("Your role does not include sending to lists or series."). Nothing is sent and the request body is not stored.
-- Users whose role does not include contacts or CRM records get `403` on the contact endpoints.
-- Automations are limited to lead-source triggers and steps that do not contact anyone; see [Automations](automations.md).
+- Automations are limited to lead-source triggers and steps that do not contact anyone; other creates and updates get `403` with the role's message. See [Automations](automations.md).
 - `GET /sign_up_forms/:id/data` returns only the form's most recent submissions; see [Sign Up Forms](sign_up_forms.md).
 
 #### Activation links
