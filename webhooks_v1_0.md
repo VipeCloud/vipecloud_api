@@ -8,6 +8,7 @@ VipeCloud Webhooks v1.0
 4. [Receiving Webhooks](#receiving-webhooks)
 5. [Responding To Webhooks](#responding-to-webhooks)
 6. [Verifying Webhooks](#verifying-webhooks)
+7. [Territory Check Answers](#territory-check-answers)
 
 
 <a name="#overview"></a>Overview
@@ -24,6 +25,9 @@ Below is a list of the webhook events we current support.
   * email_click
   * email_bounce
   * email_unsubscribe
+
+There is also one event for [territory checks](territory_checks.md), `territory_check.answered`. It has its own URL,
+signature and retries: see [Territory Check Answers](#territory-check-answers).
 
 > **Note:** `email_unsubscribe` above is a webhook **event** — it notifies your configured endpoint when a contact unsubscribes from email. A separate `email_unsubscribe` automation **trigger** also exists (see [Automations](automations.md#triggers-trigger_type)) and lets you fire an automation action (add to a list, cancel a series, etc.) when the same thing happens. These are two separate features that share a name.
 
@@ -93,3 +97,113 @@ function authenticateSignature($app){
 
 ?>
 ```
+
+<a name="territory-check-answers"></a>Territory Check Answers
+-------------
+The `territory_check.answered` event has its own URL, signature and retry rules. The sections above are about email events only.
+
+It is sent when a brand answers a [territory check](territory_checks.md) or changes its answer. Set the **Territory check answers URL** in Account Settings > Webhooks. It is separate from the email events URL, must be `https`, and may be up to 500 characters. One URL per account. Only an Admin can set it.
+
+The setting is there when territory checks through the API are switched on for the account.
+
+```
+POST /your/endpoint
+Content-Type: application/json
+X-VipeCloud-Event: territory_check.answered
+X-VipeCloud-Event-Id: tca_3021
+X-VipeCloud-Signature: t=1799767323,v1=2c0f6a...
+```
+
+```json
+{
+  "event_id": "tca_3021",
+  "event": "territory_check.answered",
+  "created_at": "2027-01-12T15:22:03Z",
+  "data": {
+    "check_id": 66120,
+    "send_id": 7310,
+    "contact_id": 48210,
+    "reference": "brand-17",
+    "brand": { "name": "Roadside Grill", "account_id": 9001, "contact_id": 5120 },
+    "answer": {
+      "answer_id": 3021,
+      "outcome": "available",
+      "note": "Open, see the attached map.",
+      "answered_by": { "name": "Wile Coyote", "email": "wile@roadsidegrill.example" },
+      "answered_via": "page",
+      "answered_at": "2027-01-12T15:22:03Z",
+      "files": [ { "file_id": 811, "name": "aspen-map.png", "mime_type": "image/png", "size": 482113 } ]
+    }
+  }
+}
+```
+
+`send_id` and `reference` are `null` for checks the user sent by hand. The candidate's details and file links are not included; read them through the API, with [`GET /territory_checks/{check_id}`](territory_checks.md#read-checks-and-answers).
+
+**Test events.** "Send test" in the settings sends a made-up answer with `"test": true`, an `event_id` that starts with `tca_test_`, and `check_id` 0. Verify it as any other event, answer `2xx`, and do not store it.
+
+**Verify the signature.** `X-VipeCloud-Signature` is not the `signature` parameter of email events.
+
+1. Take `t` and `v1` from the header.
+2. Compute the HMAC-SHA256, in lowercase hex, of `t`, a `.` and the request body exactly as received, with the shared secret from your Webhooks settings.
+3. Compare it with `v1` in constant time, and refuse a `t` more than 5 minutes from now.
+
+Complete endpoint in PHP:
+
+```php
+<?php
+$shared_secret = getenv('VIPECLOUD_WEBHOOK_SECRET');
+$body = file_get_contents('php://input'); // the raw body, before any parsing
+parse_str(str_replace(',', '&', $_SERVER['HTTP_X_VIPECLOUD_SIGNATURE'] ?? ''), $signature);
+$time = (string) ($signature['t'] ?? '');
+$expected = hash_hmac('sha256', $time . '.' . $body, $shared_secret);
+if (!hash_equals($expected, (string) ($signature['v1'] ?? '')) || abs(time() - (int) $time) > 300) {
+    http_response_code(400);
+    exit;
+}
+
+$event = json_decode($body, true);
+if (empty($event['test'])) {
+    // Save $event under its event_id here, and do slow work later.
+}
+http_response_code(200);
+```
+
+The same in Node.js, with no packages:
+
+```js
+const crypto = require("node:crypto");
+const http = require("node:http");
+const secret = process.env.VIPECLOUD_WEBHOOK_SECRET;
+
+function verified(header, body) {
+  const parts = Object.fromEntries(String(header || "").split(",").map((part) => part.split("=")));
+  const expected = crypto.createHmac("sha256", secret).update(`${parts.t}.`).update(body).digest();
+  const given = Buffer.from(parts.v1 || "", "hex");
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected)
+    && Math.abs(Date.now() / 1000 - Number(parts.t)) <= 300;
+}
+
+http.createServer((request, response) => {
+  const chunks = [];
+  request.on("data", (chunk) => chunks.push(chunk));
+  request.on("end", () => {
+    const body = Buffer.concat(chunks); // the raw body, before any parsing
+    if (!verified(request.headers["x-vipecloud-signature"], body)) {
+      response.writeHead(400).end();
+      return;
+    }
+    const event = JSON.parse(body);
+    if (!event.test) {
+      // Save event under its event_id here, and do slow work later.
+    }
+    response.writeHead(200).end();
+  });
+}).listen(process.env.PORT || 3000);
+```
+
+**Respond** with any `2xx` within 10 seconds and do slow work afterwards. Redirects count as failures.
+
+**Retries.** After a failure we try again after 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours and 24 hours, then stop and email the account administrator. Each attempt has a fresh timestamp and signature with the same `event_id`.
+
+**Duplicates and order.** An event can arrive more than once or out of order. Ignore an `event_id` you have handled, and keep the answer with the latest `answered_at`. To catch up after an outage, call `GET /territory_checks?updated_since=...`.
