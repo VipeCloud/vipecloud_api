@@ -420,6 +420,15 @@ POST /sign_up_forms/:id/data
 | 422 | "This sign-up form has reached its submission limit." | `sign_up_limit` reached |
 | 422 | "Validation failed." | Per-field validation; see `errors[]` |
 
+**First name that looks like a link.** A `first_name` that reads as a link rather than a name is refused: one containing a slash, `www.`, or a period (or a fullwidth or ideographic dot) directly followed by a common domain ending such as `.com` (for example `example.com` or `https://example.com`). Names with periods such as `J.R.`, `St. John` or `Dr. Ann` are accepted. The refusal is answered with HTTP 200 and the body below, with the text under `error` (not `message`), so check `status` rather than the HTTP code:
+
+```json
+{
+  "status": "error",
+  "error": "Please enter a valid first name."
+}
+```
+
 **Multi-error validation response** — all per-field errors are returned at once:
 
 ```json
