@@ -20,6 +20,8 @@ NOTE on step timing: it is recommended to set an explicit send time (hour, min, 
 ```
 POST /series_template_steps(/:id)
 ``` 
+Updating a step id you may not use (not yours, and not on a series template you can open or edit) is refused with `422` "Series template step not found."
+
 Sample body when creating a Series Template Step. NOTE - if you UPDATE a series template step ALREADY associated with a series template you must ALSO update the series template to save the step changes.
 
 ```   
