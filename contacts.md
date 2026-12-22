@@ -1,6 +1,8 @@
 Contacts (POST / GET / DELETE)
 -------------------------------------
 
+> **Role restrictions:** users whose role does not include contacts or CRM records (for example a Lead Capture Manager) get `403` on the contact endpoints.
+
 #### Create new / update existing Contacts in VipeCloud
 ```
 POST /contacts(/:id)
@@ -10,6 +12,8 @@ When POSTing to /contacts, the body can either be an individual contact record o
 You can, optionally, include a "contact_lists" parameter to your contact POST body. If you do, we will assume the contact_list_ids you submit represent the ENTIRETY of the contact lists the contact should be a part of. We will compare your POSTed contact_list_ids to any existing contact_lists for the contact. If the contact is part of contact lists not in your POST they will be removed from the list. And if contacts in your POST are not on the list they will be added. To remove a contact from ALL contact lists they are on, submit "0" as the contact_list_id (e.g. contact_lists : ["0"]).
 
 Unique custom fields participate in matching: when no `contacts_master_id` is supplied, VipeCloud matches on every attribute your account has marked unique — not only the standard fields, but any **custom field** configured as unique (account-wide or per user). If a submitted `custom_fields` value matches the value held by an existing contact on a unique custom field, that contact is **updated** rather than a second contact being created. This applies whether the `custom_fields` key is the custom field's ID or its name. Custom fields that are not marked unique never affect matching.
+
+Unique rules also participate in matching. A unique rule is a combination of two or three fields that must be unique together, set up by an account admin under Setup → Customizations → Unique Rules — for example **Email + Brand**, which allows one contact per email address for each brand. When no `contacts_master_id` is supplied and the submitted values match an existing contact on every field in a rule, that contact is **updated** rather than a second contact being created. On a create, a field in the rule that is left out of the request or sent blank counts as blank, and matches a contact that has no value in that field. Custom fields in a rule are read from `custom_fields` under their ID or name, as above. When updating a contact by `contacts_master_id`, fields you don't send keep their stored values, and a change that would give the contact the same values as another contact under a rule is refused with an `exists_for_user` or `exists_in_account` status, the same as a duplicate unique field.
 
 Suppression enforcement: when a contact is created or added to a contact list through the API, VipeCloud re-checks the account's standing suppression records (email unsubscribes, bounced addresses, and text opt-outs). If the submitted email address or mobile phone is suppressed, the contact and its new list memberships are created with the matching flags (`unsubscribe`, `bounced`, `text_opt_out`) set. A suppressed address cannot be returned to a mailable or textable state by omitting these flags — or setting them to 0 — in the request body.
 
@@ -130,6 +134,9 @@ Full contact record:
      "personal_twitter_url" : "https://www.twitter.com/...",
      "personal_facebook_url" : "https://www.facebook.com/...",
      "tags" : ["Speedy"],
+     "bounced" : 0,
+     "soft_bounced" : 0,
+     "human_score" : 8,
      "contact_lists" : [
         "0" => [
             "contact_list_id" : 123,
@@ -144,11 +151,21 @@ Full contact record:
 }
 ```
 
+Bounce and lead-quality fields (read-only — these cannot be set through the API, and any values sent in a create or update request are ignored):
+
+- `bounced` — `1` when email to this address bounced and the contact is not emailed.
+- `soft_bounced` — `1` when that bounce was a soft (temporary) bounce, such as a full mailbox: email to the contact is paused in your account only, and the flag clears after the next successful delivery. Three soft bounces for the same address within 30 days turn it into a hard bounce. `0` with `bounced` set to `1` means a hard bounce, which stops email to the address everywhere.
+- `human_score` — an estimate from Contact Research, from `1` to `10`, of how likely the contact is a real, findable person. `null` until the contact has been researched.
+
+All three can be requested with `to_get`, e.g. `GET /contacts/123?to_get=first_name,soft_bounced,human_score`.
+
 #### DELETE Contacts
 ```
 DELETE /contacts/:id
 ```
 If the contact cannot be found, or has already been deleted, a 422 will be returned with the message 'No contact was found'. Upon successful deletion of a contact, a status of success will be returned.
+
+Account admins can delete any contact in the account. Every other user can delete only the contacts they own. A request to delete any other contact gets the same 422 response as a contact that cannot be found.
 
 Example error response
 ```

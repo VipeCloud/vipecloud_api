@@ -375,8 +375,8 @@ Sample response to get all automations. GET /automations
 
 HTTP | `message` | When
 --- | --- | ---
-422 | "Your role can only manage automations for sign-up forms, schedulers, email parsing and Facebook Lead Ads." | The key's role is limited to lead-source automations (for example a Lead Capture Manager) and the trigger is not a sign-up form, scheduler, email parsing rule or Facebook Lead Ad
-422 | "Your role cannot add or change steps that email, text or otherwise contact a contact." | The key's role is limited to lead-source automations and the step sends email or texts, launches a series, starts an AI Booking Agent conversation, triggers a Zap, or is not yet classified as non-contacting
+422 | "Your role can only manage automations for sign-up forms, schedulers, email parsing and Facebook Lead Ads." | POST with no id (create): the key's role is limited to lead-source automations (for example a Lead Capture Manager) and the trigger is not a sign-up form, scheduler, email parsing rule or Facebook Lead Ad
+422 | "Your role cannot add or change steps that email, text or otherwise contact a contact." | POST with no id (create): the key's role is limited to lead-source automations and the step sends email or texts, launches a series, starts an AI Booking Agent conversation, triggers a Zap, or is any other step that can contact a contact
 501 | "The '{item_type}' item_type is supported in the web app but is not yet available via the API. It is planned for a future API release." | item_type is "email_parsed" or "fb_lead_ad"
 422 | "Unsupported item_type '{item_type}'." | item_type is any other unrecognized value
 422 | "Creating or updating an Automation requires a contact_list_id, template_type, and (template_id if not a cancel template_type or template_ids array if a cancel type)." | item_type "contact_list" is missing a required field
@@ -424,5 +424,5 @@ HTTP | `message` | When
 422 | "This action is only available for the Opportunity Stage Change trigger." | template_type "move_opp_stage_delayed" used with any trigger_type other than "opp_stage_change"
 422 | "Template not found." | template_type is one of the template-backed actions ("email", "series", "text", "social", "task", "opportunity" — it already passed the action allowlist above) but template_id doesn't resolve to a template of that type you can use (doesn't exist, wrong type, or not owned by your account)
 422 | "Failed to create automation." | POST with no id: trigger_type is missing or not one of the recognized values in the Triggers table. Also returned, with the same generic message, when trigger_type is "text_opt_out" or "email_unsubscribe" with scope="contact_list" and scope_contact_list_id is missing or doesn't belong to your account — that specific condition's message is not surfaced to the caller.
-422 | "Automation not found or update failed." | POST with an id (update): the automation doesn't exist/isn't yours, trigger_type is missing or not recognized, or (same as the create row above) a text_opt_out/email_unsubscribe scope="contact_list" save with a missing or unowned scope_contact_list_id
+422 | "Automation not found or update failed." | POST with an id (update): the automation doesn't exist/isn't yours, trigger_type is missing or not recognized, or (same as the create row above) a text_opt_out/email_unsubscribe scope="contact_list" save with a missing or unowned scope_contact_list_id, or the key's role is limited to lead-source automations and the automation or the change is not lead-source and non-contacting (the two role rows above)
 
