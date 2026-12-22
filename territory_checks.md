@@ -191,11 +191,11 @@ Emails go out in the background, a few seconds apart: allow about 5 minutes for 
 | `unmatched` | No such brand |
 | `ambiguous` | Several brands match; see `choices`, and send again with the `account_id` or `contact_id` of the right one |
 | `missing_email` | The brand has no email address, or no main one; `choices` lists its contacts with an address |
-| `invalid_email` | The address is not valid |
+| `invalid_email` | The address is not valid, or has a character VipeCloud cannot send to: an accent, an emoji, `'`, `?` or a backtick |
 | `unsubscribed` | The address has opted out. This cannot be overridden |
 | `bounced` | Email to this address has failed before |
 | `already_sent` | An open check exists; `check_id` is that check |
-| `duplicate` | The same brand or address appears earlier in your list |
+| `duplicate` | The same brand appears earlier in your list. Brands that share an address are not duplicates: each gets its own email |
 
 ### Sending safely more than once
 
@@ -203,6 +203,7 @@ Create one `idempotency_key` for each send you intend, and reuse it when you ret
 
 - Same key, same body: nothing is sent again. You get the original results with `"replayed": true` and the `send_status` of now.
 - Same key, different body: `409 idempotency_conflict`.
+- Same key, but the first send stopped before it was complete: `409 send_abandoned`. Its message says whether anything was sent. Start again with a new key.
 
 Keys are kept for at least 30 days. To send to brands you corrected afterwards, use a new key with only those brands.
 
@@ -298,7 +299,7 @@ curl "https://v.vipecloud.com/api/v3.1/territory_checks?send_id=7310&limit=50" \
 | `queued` | Waiting, including while the daily limit is reached |
 | `sending` | In progress |
 | `sent` | Accepted for delivery. Only this and `bounced` have a `sent_at` |
-| `bounced` | Could not be delivered |
+| `bounced` | Sent, but the address refused it. A check can change from `sent` to `bounced` later; `updated_since` then returns it |
 | `failed` | Not sent; `error` is a short code, such as `mailbox_refused` |
 | `unconfirmed` | It may have been sent, but VipeCloud could not confirm. It is not retried automatically |
 | `skipped` | Not sent, because something changed after you queued it, such as the address opting out; `error` says what |
@@ -452,6 +453,7 @@ Most validation errors also name the field, for example `"field": "brands[3].ema
 | 404 | `not_found` | No such candidate, check or send, or the user cannot view it |
 | 405 | `method_not_allowed` | This address does not take that HTTP method |
 | 409 | `idempotency_conflict` | Key reused with a different request |
+| 409 | `send_abandoned` | The first send with this key stopped before it was complete; use a new key |
 | 409 | `preview_changed` | The result would differ from your preview; preview again |
 | 409 | `invalid_state` | Not possible in the present state of the check, the send or the user's mailbox |
 | 500 | `server_error` | Try again with the same `idempotency_key` |
