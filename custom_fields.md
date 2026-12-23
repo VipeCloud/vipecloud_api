@@ -43,8 +43,9 @@ only when it is an id the authenticated user may set:
 
 When a user is deleted and their records are transferred to a teammate, user
 Lookup values that named them are moved to that teammate. Values still naming
-a deleted user when their data is purged, or a user who moves to another
-account, are cleared.
+a deleted user when all of that user's data is purged, or a user who moves to
+another account, are cleared. A purge that keeps the user's records for a
+later transfer keeps the values too.
 
 #### Errors
 
