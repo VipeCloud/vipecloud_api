@@ -51,6 +51,10 @@ Such a key is also checked on the contact a request names: a contact id in the p
 
 A limited key also needs *Edit contacts* wherever a request adds or updates a contact along the way: logging a task (`POST /tasks`, which adds or updates the contact named by `contact_email`) and a social connect message (`POST /social_connect`) whose `email` matches no contact yet. Without it, the request returns the same 403. A social connect message by `email` to a contact the key cannot see returns the same 403 too.
 
+A key with *View contacts* limited to **Own records only** reads and changes only its user's own contact lists by id: `GET`, `PUT` or `DELETE /contact_lists/:id` on another user's list (or a list id that is not found) returns the same 403.
+
+A contact named by email in a write (`contact_email` on `POST /tasks`, `email` on `POST /social_connect`) is checked the way the write itself finds the contact: an email written in angle brackets (`<name@example.com>`) or one that matches an archived contact, or a newer duplicate, the key cannot see returns the same 403.
+
 A limited key used outside its limits returns **403**:
 
 ```json
