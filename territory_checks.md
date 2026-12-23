@@ -16,7 +16,7 @@ Ask many franchise brands whether a territory is open for one candidate, then re
 
 Base URL: `https://v.vipecloud.com/api/v3.1`
 
-**Authentication.** HTTP Basic with your VipeCloud email and API key. Emails go out as this user, from their connected mailbox. The examples below use these two variables:
+**Authentication.** HTTP Basic with your VipeCloud email and API key. Emails go out as this user, from their connected mailbox. Without one they go through VipeCloud's server; if the account does not allow that, a send or preview returns `409 invalid_state`. The examples below use these two variables:
 
 ```bash
 export VC_USER="road.runner@acme.example"
@@ -26,7 +26,8 @@ export VC_KEY="YOUR_API_KEY"
 **Permissions**
 - The account must be authorized for the API, and territory checks through the API must be switched on for it (support@vipecloud.com).
 - The user's plan must include territory checks. A read-only user can read checks, but not send, remind, resend or cancel.
-- The user sees the checks of the contacts they can view, whoever sent them. When they cannot view a check's brand, its `brand` fields, `email`, `note` and `answered_by` are `null` and its files are left out.
+- The user sees the checks of the contacts they can view, whoever sent them. When they cannot view a check's brand, its `reference`, `brand` fields, `email`, `note` and `answered_by` fields are `null` and its files are left out.
+- Remind, resend and cancel work only on what this user sent.
 - The candidate must be a contact the user can view, with a city, state or ZIP. To add one first, use [`POST /contacts`](contacts.md).
 
 **Limits**
@@ -76,7 +77,9 @@ The email and answer page share the fields the account has chosen, by default th
 
 ### How brands are matched
 
-Names must match exactly, ignoring case, punctuation, extra spaces and endings such as "Inc" or "LLC". Emails must match exactly. **VipeCloud never guesses.** A brand that matches nothing is returned as `unmatched`; one that could be several is returned as `ambiguous` with the choices.
+Names must match exactly, ignoring case, accents, punctuation, extra spaces and the endings Inc, LLC, Corp, Ltd and Franchising. Emails must match exactly. **VipeCloud never guesses.** A brand that matches nothing is returned as `unmatched`; one that could be several is returned as `ambiguous` with the choices.
+
+If you give no `email`, VipeCloud uses the first of these it has: the address of the contact you named, the address of the last check to this brand, the brand's development contact, its primary contact. A new brand's name can have up to 100 characters, and the user's role must allow adding records.
 
 ### Preview
 
@@ -127,6 +130,7 @@ curl -X POST "https://v.vipecloud.com/api/v3.1/territory_checks" \
 ```
 
 - `index` is the brand's position in your request.
+- `message` explains a result in words. A `ready` brand can have one too, for example when another brand uses the same address.
 - `requested` repeats what you gave for a brand that was not found. It takes the place of `brand` and `email`.
 - `will_create` is `true` for a brand that the send would add, because you set `create_missing_brands`.
 - `sample_email` is one of the emails, or `null` when nobody can be sent to. A preview in which nobody can be sent to is still `200`.
@@ -191,7 +195,7 @@ Emails go out in the background, a few seconds apart: allow about 5 minutes for 
 | `unmatched` | No such brand |
 | `ambiguous` | Several brands match; see `choices`, and send again with the `account_id` or `contact_id` of the right one |
 | `missing_email` | The brand has no email address, or no main one; `choices` lists its contacts with an address |
-| `invalid_email` | The address is not valid, or has a character VipeCloud cannot send to: an accent, an emoji, `'`, `?` or a backtick |
+| `invalid_email` | The address is not valid, is the candidate's own, or has a character VipeCloud cannot send to: an accent, an emoji, `'`, `?` or a backtick |
 | `unsubscribed` | The address has opted out. This cannot be overridden |
 | `bounced` | Email to this address has failed before |
 | `already_sent` | An open check exists; `check_id` is that check |
@@ -203,6 +207,7 @@ Create one `idempotency_key` for each send you intend, and reuse it when you ret
 
 - Same key, same body: nothing is sent again. You get the original results with `"replayed": true` and the `send_status` of now.
 - Same key, different body: `409 idempotency_conflict`.
+- The first request was refused, or had nobody to email: nothing was kept, and the key can be used again.
 - Same key, but the first send stopped before it was complete: `409 send_abandoned`. Its message says whether anything was sent. Start again with a new key.
 
 Keys are kept for at least 30 days. To send to brands you corrected afterwards, use a new key with only those brands.
@@ -280,13 +285,17 @@ curl "https://v.vipecloud.com/api/v3.1/territory_checks?send_id=7310&limit=50" \
 
 `summary` counts every check that matches your filters, not only this page. A single check is returned as `{"status":"success","check":{...}}`.
 
-`send` is returned only when you filter by `send_id`. `kind` is `check` or `reminder`. `send_status` is `building`, `running`, `paused`, `done`, `canceled` or `abandoned`. While a send is `paused`, `pause_reason` says why:
+`send` is returned only when you filter by `send_id`. For a reminder's `send_id` you get the checks it reminds; their `delivery` is still that of the check itself, and `reminders_sent` and `last_sent_at` show the reminders. `kind` is `check` or `reminder`. `send_status` is `building`, `running`, `paused`, `done`, `canceled` or `abandoned`. While a send is `paused`, `pause_reason` says why:
 
 | `pause_reason` | What to do |
 |---|---|
 | `daily_limit`, `provider_limit` | Nothing. A sending limit was reached; it goes on by itself, at about `resume_at` |
-| `mailbox_disconnected` | The user reconnects their mailbox in VipeCloud, then continues the send there |
-| `email_not_allowed`, `provider_error` | The user checks their email settings in VipeCloud, then continues the send there |
+| `mailbox_disconnected` | The user reconnects their mailbox in VipeCloud |
+| `email_not_allowed` | The user cannot send email or use territory checks at the moment. Check the user's plan and email settings |
+| `provider_error` | The email provider refused the connection, or did not answer twice in a row. The user checks their Sent folder and email settings, then continues the send in VipeCloud |
+| `needs_mailbox` | The send went through VipeCloud's server, which the account no longer uses. It cannot be continued: [cancel](#cancel) it, have the user connect a mailbox, then send to the remaining brands again with a new `idempotency_key` |
+
+With a `resume_at`, VipeCloud tries again by itself at about that time. When `resume_at` is `null`, the send waits for the user: except after `needs_mailbox`, they continue it in VipeCloud. The API cannot continue a paused send.
 
 **Paging.** Repeat the request with the same filters and `cursor` set to `next_cursor`, until `next_cursor` is `null`.
 
@@ -300,9 +309,9 @@ curl "https://v.vipecloud.com/api/v3.1/territory_checks?send_id=7310&limit=50" \
 | `sending` | In progress |
 | `sent` | Accepted for delivery. Only this and `bounced` have a `sent_at` |
 | `bounced` | Sent, but the address refused it. A check can change from `sent` to `bounced` later; `updated_since` then returns it |
-| `failed` | Not sent; `error` is a short code, such as `mailbox_refused` |
+| `failed` | Not sent; `error` is `mailbox_refused`, `provider_refused` or `not_sent` |
 | `unconfirmed` | It may have been sent, but VipeCloud could not confirm. It is not retried automatically |
-| `skipped` | Not sent, because something changed after you queued it, such as the address opting out; `error` says what |
+| `skipped` | Not sent, because something changed after you queued it, such as the address opting out; `error` says what, such as `unsubscribed`, `bounced`, `invalid_email`, `answered`, `reply_to_review`, `closed` or `candidate_not_visible` |
 | `canceled` | Canceled before sending |
 | `not_tracked` | The user sent this check by hand |
 
@@ -315,7 +324,20 @@ curl "https://v.vipecloud.com/api/v3.1/territory_checks?send_id=7310&limit=50" \
 | `not_registered` | The brand is not registered to sell there |
 | `needs_review` | The brand needs to look into it |
 
-`answered_via` is `page`, `email_reply` or `text_reply`. A brand can change its answer; you always get the newest, with a new `answer_id`. `reply_to_review` is `true` when a reply arrived that the user must confirm in VipeCloud before it counts.
+`answered_via` is `page`, `email_reply` or `text_reply`. A brand can change its answer; you always get the newest, with a new `answer_id`.
+
+### How replies are read
+
+An answer given on the answer page counts at once, whoever opened the link. VipeCloud also reads written replies. An email reply is read only when it reaches a mailbox the user has connected to VipeCloud.
+
+A reply is recorded by itself only when it comes from the person the check was sent to and clearly answers this check. Any other reply that may be an answer waits for the user, for example:
+
+- a colleague of that person replied
+- the reply is unclear, or has only files
+- the check was sent again with [resend](#resend-one-check), even if the reply is clear. Reminders do not have this effect
+- someone on your account wrote to the brand about something else after the check
+
+While a reply waits, `reply_to_review` is `true`, `answer` does not change and no webhook is sent. When the user confirms it in VipeCloud, it becomes the answer. If they dismiss it, there is no new answer.
 
 ## Map files
 
@@ -343,7 +365,7 @@ curl "https://v.vipecloud.com/api/v3.1/territory_checks/66120/files" \
 
 `POST /territory_checks/remind`
 
-Emails the brands that have not answered. Give exactly one of `contact_id`, `send_id` or `check_ids` (up to 100). `preview`, `idempotency_key`, `expected_preview_hash` and `note` work as they do when sending.
+Emails the brands that have not answered. Give exactly one of `contact_id` (this user's checks for that candidate), `send_id` or `check_ids` (up to 100). `preview`, `idempotency_key`, `expected_preview_hash` and `note` work as they do when sending.
 
 ```bash
 curl -X POST "https://v.vipecloud.com/api/v3.1/territory_checks/remind" \
@@ -374,17 +396,19 @@ A preview has the same rows, with `ready` in place of `queued`, and the `preview
 
 | `result` | Meaning |
 |---|---|
-| `answered` | The brand has answered |
-| `too_soon` | Less than 3 days since the last email; possible from `available_at` |
+| `answered` | The brand has answered this check, or a newer one for the same candidate |
+| `too_soon` | Less than 3 days since the last email, or a reminder is already waiting to go out; possible from `available_at` |
 | `reminder_limit` | It has had 2 reminders |
-| `reply_to_review` | A reply waits for the user to confirm in VipeCloud |
+| `reply_to_review` | A reply that may be the answer waits for the user to confirm in VipeCloud. A waiting reply that does not look like an answer does not stop a reminder |
 | `not_delivered` | The check itself did not go out; use [resend](#resend-one-check) |
-| `closed` | The check was closed or has expired |
+| `closed` | The check was closed or has expired, or the brand has a newer check for the same candidate |
 | `unsubscribed`, `bounced` | The address cannot be emailed |
 
 If more than 100 checks qualify, the 100 oldest are reminded and `more` is `true`. A replayed request has no `more`.
 
-If nothing qualifies you get `200` with `queued: 0` and no `send_id`.
+If nothing qualifies you get `200` with `queued: 0` and no `send_id` or `send_status`.
+
+A reminder that did not go out does not count toward the 2. Send it again with this endpoint and a new key, not with resend.
 
 ## Resend one check
 
@@ -394,7 +418,7 @@ For a check whose delivery is `failed`, `bounced`, `skipped`, `canceled` or `unc
 
 | Field | Required | Description |
 |---|---|---|
-| `email` | no | A corrected address. Required after `bounced` or `skipped` |
+| `email` | sometimes | A different address. Required after `bounced`, after `skipped` (unless `error` is `candidate_not_visible`), and when the old address has opted out or failed. Optional otherwise |
 | `confirm_possible_duplicate` | for `unconfirmed` | `true` accepts that the brand may get the email twice |
 
 ```bash
@@ -410,7 +434,16 @@ curl -X POST "https://v.vipecloud.com/api/v3.1/territory_checks/66121/resend" \
 { "status": "success", "check_id": 66121, "delivery": { "status": "queued", "error": null, "sent_at": null } }
 ```
 
-A check that is already queued, sending or answered, or that the user sent by hand, returns `409 invalid_state`, so repeating the call does not send twice.
+You get `409 invalid_state` when the check:
+
+- is already queued, sending, sent or answered, so repeating the call does not send twice
+- is `unconfirmed` and you did not set `confirm_possible_duplicate`
+- was sent by hand by the user
+- is closed or has expired, or the brand has a newer check for the same candidate
+
+A missing address, or one that cannot be emailed, returns `422 invalid_request`. If the new try does not go out, a `bounced` or `unconfirmed` check keeps that status.
+
+After a resend, a written reply waits for the user to confirm it: see [How replies are read](#how-replies-are-read). Answers on the answer page still count at once.
 
 ## Cancel
 
@@ -429,7 +462,9 @@ curl -X POST "https://v.vipecloud.com/api/v3.1/territory_checks/cancel" \
 { "status": "success", "send_id": 7310, "send_status": "canceled", "canceled": 12, "already_sent": 38 }
 ```
 
-Stops emails that have not gone out. Emails already sent cannot be recalled and their links keep working.
+Stops emails that have not gone out, also of a `paused` send or of reminders. Emails already sent cannot be recalled and their links keep working. `already_sent` includes emails that are going out now or could not be confirmed.
+
+Canceling a canceled send again returns the same result. A send that has finished returns `409 invalid_state`.
 
 ## Errors
 
@@ -446,16 +481,16 @@ Most validation errors also name the field, for example `"field": "brands[3].ema
 | HTTP | `error_code` | When |
 |---|---|---|
 | 422 | `invalid_request` | A field is missing or not valid |
-| 422 | `too_many_brands` | Over 100 |
+| 422 | `too_many_brands` | Over 100 brands or `check_ids` |
 | 422 | `nothing_to_send` | No brand could be sent to; includes `results` |
 | 422 | none | Authentication failed, or the account is not authorized for the API |
-| 403 | `not_allowed` | Not switched on for the account, not in the user's plan, or a read-only user |
-| 404 | `not_found` | No such candidate, check or send, or the user cannot view it |
+| 403 | `not_allowed` | Not switched on for the account, not in the user's plan, a read-only user, or the user cannot send email at the moment |
+| 404 | `not_found` | No such candidate, check or send, or the user cannot view it; for remind, resend and cancel, also when another user sent it |
 | 405 | `method_not_allowed` | This address does not take that HTTP method |
 | 409 | `idempotency_conflict` | Key reused with a different request |
 | 409 | `send_abandoned` | The first send with this key stopped before it was complete; use a new key |
 | 409 | `preview_changed` | The result would differ from your preview; preview again |
-| 409 | `invalid_state` | Not possible in the present state of the check, the send or the user's mailbox |
+| 409 | `invalid_state` | Not possible in the present state of the check, the send or the user's mailbox; `message` says why |
 | 500 | `server_error` | Try again with the same `idempotency_key` |
 
 Calls over the rate limit are slowed down rather than refused.

@@ -102,7 +102,7 @@ function authenticateSignature($app){
 -------------
 The `territory_check.answered` event has its own URL, signature and retry rules. The sections above are about email events only.
 
-It is sent when a brand answers a [territory check](territory_checks.md) or changes its answer. Set the **Territory check answers URL** in Account Settings > Webhooks. It is separate from the email events URL, must be `https`, and may be up to 500 characters. One URL per account. Only an Admin can set it.
+It is sent when a brand answers a [territory check](territory_checks.md) or changes its answer. A written reply that [waits for the user](territory_checks.md#how-replies-are-read) sends nothing until the user confirms it in VipeCloud. Set the **Territory check answers URL** in Account Settings > Webhooks. It is separate from the email events URL, must be a public `https` address without a port number, user name or password, and may be up to 500 characters. One URL per account. Only an Admin can set it.
 
 The setting is there when territory checks through the API are switched on for the account.
 
@@ -204,6 +204,6 @@ http.createServer((request, response) => {
 
 **Respond** with any `2xx` within 10 seconds and do slow work afterwards. Redirects count as failures.
 
-**Retries.** After a failure we try again after 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours and 24 hours, then stop and email the account administrator. Each attempt has a fresh timestamp and signature with the same `event_id`.
+**Retries.** After a failure we try again after 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours and 24 hours, then stop and email the account administrator, at most once a day. Each attempt has a fresh timestamp and signature with the same `event_id`.
 
 **Duplicates and order.** An event can arrive more than once or out of order. Ignore an `event_id` you have handled, and keep the answer with the latest `answered_at`. To catch up after an outage, call `GET /territory_checks?updated_since=...`.
