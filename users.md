@@ -88,6 +88,9 @@ Every user has one role in your account. `user_role` reports the role's access l
 `member` | `Member` | Works their own records and sees their team's.
 `lead_capture_manager` | `Member` | Sets up sign-up forms, schedulers, email parsing and Facebook Lead Ads. Cannot email, text or otherwise contact contacts, and cannot open contact records. Sees totals plus the most recent lead records (3 unless an Admin sets another number). Its automations are limited to lead-source triggers and steps that do not contact anyone. See [Role restrictions](#role-restrictions).
 `read_only` | `Member` | Sees their team's records but cannot change anything. Does not use a paid seat. Their API key can read but not change anything; see Read-only API keys below.
+`location_manager` | `Member` | Runs one or more of your locations (Setup → Locations). Sees and works the contacts, accounts and opportunities of their locations: records owned by staff at those locations, or linked to them. Can add Location Users to their own locations.
+`location_user` | `Member` | Staff at one or more of your locations. Sees and works only the records they own.
+`custom:<id>` | Its built-in role's | A custom role your account created from a built-in role (Setup → Users → Roles). It can do only what its built-in role can, trimmed by your account. `user_role` reports its built-in role's access level. If it was created from Read-only, its API key can read but not change anything, as for `read_only`.
 
 #### Read-only API keys
 
@@ -146,7 +149,7 @@ Attribute | Type | Required | Description
 first_name | string | **yes** | First name of the new user
 last_name | string | **yes** | Last name of the new user
 email | string | **yes** | Email address, including a full domain such as `name@example.com` (must be unique across all VipeCloud accounts)
-user_role | enum | no | The role for the new user: `Member` (or `member`), `lead_capture_manager` or `read_only` (see [Roles](#roles)). Default: `Member`. `Admin`, `admin` and `admin_no_billing` are refused with `403`; any other value is refused with `422`.
+user_role | enum | no | The role for the new user: `Member` (or `member`), `lead_capture_manager` or `read_only` (see [Roles](#roles)). Default: `Member`. `Admin`, `admin` and `admin_no_billing` are refused with `403`; any other value is refused with `422`. Custom roles and the location roles are assigned in the VipeCloud app, so they are refused with `422` too.
 company | string | no | Company name. For non-agency accounts, defaults to the account owner's company name. For agency accounts, this will be blank if not provided.
 phone_office | string | no | Office phone number
 mobile_phone | string | no | Mobile phone number
