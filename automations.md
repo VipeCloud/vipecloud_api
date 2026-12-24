@@ -398,7 +398,7 @@ HTTP | `message` | When
 422 | "Checkbox custom field value must be 'true' or 'false'." | template_type "custom_field" on a Checkbox field with any other action_custom_field_value
 503 | "Could not validate custom field options. Please try again." | template_type "custom_field" on a Dropdown/Picklist field: the option-list read itself failed — retry
 422 | "Invalid value for dropdown/picklist custom field." | template_type "custom_field" on a Dropdown/Picklist field with a value not in the field's option list
-422 | "Lookup custom field value must be the id of a record you can access." | template_type "custom_field" on a Lookup field with a value that is not a record id, or a record you can't access (a user Lookup: not an active user of your account that you can see)
+422 | "Lookup custom field value must be the id of a record you can access." | template_type "custom_field" on a Lookup field with a value that is not a record id, or a record you can't access (a user Lookup: not an active user of your account that you can see; on an update, the active user the automation already stores is accepted even if you cannot see that user)
 503 | "Could not verify that record. Please try again." | template_type "custom_field" on a Lookup field: the record check itself failed — retry
 422 | "AI Scheduling is only allowed for the following trigger types: email_parsed, fb_lead_ad, sign_up_form, scheduler_completion" | template_type "ai_scheduling" with a trigger_type outside the allowed set — see the footnote on the [Actions](#actions-template_type) table above. Checked before AI Booking Agent enablement or any other ai_scheduling field.
 403 | "AI Booking Agent is not enabled" | template_type "ai_scheduling" and AI Booking Agent isn't enabled for this account

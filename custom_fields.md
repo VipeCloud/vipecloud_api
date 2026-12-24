@@ -41,6 +41,12 @@ only when it is an id the authenticated user may set:
   active. A deleted or paused user, or a user of another account, is not
   stored.
 
+For an automation's "custom_field" action, these checks apply when the
+automation is saved. When it runs, a contact, account or opportunity target is
+set only if the user the automation runs as can access it; a user target only
+has to still be an active user of your account, even if the user it runs as
+cannot see that user (see [Automations](automations.md)).
+
 When a user is deleted and their records are transferred to a teammate, user
 Lookup values that named them are moved to that teammate. Values still naming
 a deleted user when all of that user's data is purged, or a user who moves to
