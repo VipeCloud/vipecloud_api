@@ -44,6 +44,9 @@ Body params
 }
 ```
 
+If the template was made with the new email builder, a request with `copy` returns **409** and changes nothing, because the next save in the builder would undo your edit. Edit its content in VipeCloud. You can still change `title`, `subject` and `landing_page`.
+
+
 Sample response
 ```
 {
