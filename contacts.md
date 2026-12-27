@@ -157,6 +157,43 @@ Bounce and lead-quality fields (read-only — these cannot be set through the AP
 
 All three can be requested with `to_get`, e.g. `GET /contacts/123?to_get=first_name,soft_bounced,human_score`.
 
+Contact owner: a contact returned by `GET /contacts/:id` always includes `user_id`, the id of the user who owns the contact, also when `to_get` limits the other fields.
+
+```
+E.g. GET /contacts/123?to_get=first_name
+
+{
+   'first_name': "Road",
+   'contacts_master_id': 123,
+   'id': 123,
+   'user_id': 456
+}
+```
+
+#### GET Contacts by email
+```
+GET /contacts?email=:email
+```
+Returns an array of the contacts with this email address that the authenticated user is allowed to see. Each contact includes `user_id`, the id of the user who owns it. `to_get` works as on `GET /contacts`. Without `archived`, only active contacts are returned; with `archived=1`, only archived contacts are returned.
+
+- **Which contacts are searched:** this follows the unique setting for your contact email address. When email is unique across your account, the whole account is searched. Otherwise (unique per user, or not unique), only the authenticated user's own contacts are searched.
+- **Visibility:** only contacts the authenticated user can see in VipeCloud are returned. An Admin can see every contact in the account. Other users can see their own contacts and the contacts their teams share with them. A contact the user cannot see is never returned.
+- **No match:** when no contact in the searched scope (above) that the user can see has this email, the response is `422` with the message "No contacts were found."
+
+```
+E.g. GET /contacts?email=road.runner@acme.com&to_get=first_name,email
+
+[
+   {
+      'first_name': "Road",
+      'email': "road.runner@acme.com",
+      'contacts_master_id': 123,
+      'id': 123,
+      'user_id': 456
+   }
+]
+```
+
 #### DELETE Contacts
 ```
 DELETE /contacts/:id
