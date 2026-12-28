@@ -44,6 +44,8 @@ Body params
 }
 ```
 
+The new email builder is being turned on account by account. If a template was made in it, or converted to it, a request with `copy` returns **409** and changes nothing, because the next save in the builder would undo your edit. The same goes for `POST /email_templates` with the `email_template_id` of such a template. Edit its content in VipeCloud. You can still change `title` and `subject`, and `landing_page` when you send it with one of them.
+
 Sample response
 ```
 {
