@@ -14,6 +14,8 @@ cancel_all_if_joined_suite | integer | no | Optionally set the suite_id to cance
 ```
 POST /series_templates(/:id)
 ``` 
+A step id in `steps` that you may not use (not yours, and not on a series template you can open or edit) is refused with `422` "Series template step not found."
+
 Sample body when creating an Series Template.
 
 ```   

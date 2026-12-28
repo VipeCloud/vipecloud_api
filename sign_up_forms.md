@@ -341,6 +341,7 @@ GET /sign_up_forms/:id/fields
 | `options` | Array of allowed values for Dropdown/Picklist; null otherwise. |
 | `standard` | True for built-in fields (email, first_name, etc.). |
 | `custom_field` | Custom field ID, or false. |
+| `spouse` | Only on the fields of a [Spouse block](#spouse-block): the part the field holds, `header`, `first_name`, `last_name`, `email` or `mobile_phone`. Absent on every other field. |
 
 **Errors**
 
@@ -391,6 +392,82 @@ POST /sign_up_forms/:id/data
 |---|---|---|
 | `fields` | yes | Object mapping field slugs (from `GET /fields`) to values |
 | `skip_automations` | no | If true, suppresses notifications and automations triggered by this form. Default false. |
+
+#### Spouse block
+
+A form can carry one Spouse block: a heading and four optional fields for a second person. The person submitted there is saved as a second contact, linked to the submitter.
+
+`GET /sign_up_forms/:id/fields` returns the block as five entries, each with a `spouse` key:
+
+| `slug` | `spouse` | `type` |
+|---|---|---|
+| `spouse` | `header` | Header. A heading only; do not send a value for it. |
+| `spouse_first_name` | `first_name` | Text |
+| `spouse_last_name` | `last_name` | Text |
+| `spouse_email` | `email` | Email |
+| `spouse_mobile_phone` | `mobile_phone` | Text, with `validation` `phone` |
+
+```json
+{
+  "slug": "spouse_first_name",
+  "name": "Spouse First Name",
+  "type": "Text",
+  "required": false,
+  "standard": false,
+  "custom_field": 0,
+  "options": null,
+  "validation": null,
+  "max_length": null,
+  "min_length": null,
+  "default_value": null,
+  "spouse": "first_name"
+}
+```
+
+**Rules on `POST /sign_up_forms/:id/data`**
+
+- All four fields always read `required: false`. Leave them all out or blank to submit without a spouse.
+- When any of the four is filled in, the first and last name are both required. A missing one returns `422 Validation failed.`
+- The email must be a valid address. The mobile number needs 7 to 15 digits; an extension such as `x4` is accepted.
+- A spouse first name that looks like a link returns `422 Validation failed.` with its slug in `errors[]`, unlike the submitter's `first_name`.
+
+**What is saved**
+
+- The two contacts are linked to each other through a contact Lookup custom field, normally named `Spouse`.
+- If the spouse is already a contact (same first name and the same email or mobile phone), that contact is linked as it is: no new one is created, and the submitted details are not written to it.
+- Submitting the same couple again does not create a second spouse contact.
+- The spouse is not added to the form's list and is not sent the form's automations.
+- `contacts_master_id` and `created` in the response describe the submitter only. A problem saving or linking the spouse does not fail the submission and is not in the response; the form's owner sees it in VipeCloud.
+
+Submission with a spouse:
+
+```bash
+curl https://v.vipecloud.com/api/v3.1/sign_up_forms/123/data \
+  -H "Authorization: Basic $(echo -n 'you@example.com:KEY' | base64)" \
+  -H "Content-Type: application/json" \
+  -X POST -d '{
+    "fields": {
+      "email": "jane@example.com",
+      "first_name": "Jane",
+      "last_name": "Doe",
+      "spouse_first_name": "John",
+      "spouse_last_name": "Doe",
+      "spouse_email": "john@example.com"
+    }
+  }'
+```
+
+Returns `200 OK`. The same request without `spouse_last_name` returns 422:
+
+```json
+{
+  "status": "error",
+  "message": "Validation failed.",
+  "errors": [
+    {"slug": "spouse_last_name", "message": "Spouse Last Name is required when any spouse detail is filled in."}
+  ]
+}
+```
 
 **Sample success response** (200 OK):
 
