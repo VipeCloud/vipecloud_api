@@ -20,6 +20,8 @@ Sample body when *creating* a new file
 
 `thumb_url` is required whenever the imported file is treated as a video (any file that is not a recognized document, image, or audio type). Omitting it is rejected with a 422 and the message `Thumb_url is required when importing a video file.` — nothing is stored.
 
+If the user already has a file with the same `file_name`, the upload can replace it. When the replaced file is private (visible only to users of the account), it stays private, and the `download_link` in the response opens only for signed-in users of that account.
+
 Sample response
 ```
 {
