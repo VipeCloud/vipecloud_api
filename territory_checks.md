@@ -25,7 +25,7 @@ export VC_KEY="YOUR_API_KEY"
 
 **Permissions**
 - The account must be authorized for the API, and territory checks through the API must be switched on for it (support@vipecloud.com).
-- The user's plan must include territory checks. A read-only user can read checks, but not send, remind, resend or cancel.
+- The user must have an FSE plan themselves; an FSE teammate on the account is not enough. The user's plan must include territory checks. A read-only user can read checks, but not send, remind, resend or cancel.
 - The user sees the checks of the contacts they can view, whoever sent them. When they cannot view a check's brand, its `reference`, `brand` fields, `email`, `note` and `answered_by` fields are `null` and its files are left out.
 - Remind, resend and cancel work only on what this user sent.
 - The candidate must be a contact the user can view, with a city, state or ZIP. To add one first, use [`POST /contacts`](contacts.md).
@@ -484,7 +484,7 @@ Most validation errors also name the field, for example `"field": "brands[3].ema
 | 422 | `too_many_brands` | Over 100 brands or `check_ids` |
 | 422 | `nothing_to_send` | No brand could be sent to; includes `results` |
 | 422 | none | Authentication failed, or the account is not authorized for the API |
-| 403 | `not_allowed` | Not switched on for the account, not in the user's plan, a read-only user, or the user cannot send email at the moment |
+| 403 | `not_allowed` | Not switched on for the account, not an FSE user, not in the user's plan, a read-only user, or the user cannot send email at the moment |
 | 404 | `not_found` | No such candidate, check or send, or the user cannot view it; for remind, resend and cancel, also when another user sent it |
 | 405 | `method_not_allowed` | This address does not take that HTTP method |
 | 409 | `idempotency_conflict` | Key reused with a different request |
