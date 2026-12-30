@@ -60,6 +60,8 @@ GET /files(/:id)
 ```
 Retrieve files by id or search your account for files by file_name (url encoded) or tag_id. Responses are limited to a maximum of 50 files. If no file is found, the response will be code 422 with the message "No file was found."
 
+Imported Zorakle reports are private and are not included in search results.
+
 Sample response to get file by id. GET /files/123
 ```   
 { 

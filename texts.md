@@ -60,6 +60,8 @@ Contact list | `{"texts":"queue"}`
 Test filters | `{"original_list_contacts": 100, "filtered_list_contacts" : 15, "view_filtered_contacts" : link_to_system_generated_contact_list }`
 Scheduled email | `{"texts":"scheduled"}`
 
+An immediate send to one contact can also return `reason` (string, optional). `send_outcome_unknown` means the carrier did not confirm the text, so it may or may not have been delivered. Do not send it again automatically, because the contact could receive it twice. Check `reason` even when `status` is `success`.
+
 Sample 422 responses:
 
 Sample response messages
