@@ -46,7 +46,7 @@ trigger_type | enum | cond. | The firing condition. See [Triggers](#triggers-tri
 item_type | Required field | Notes
 --- | --- | ---
 contact_list (default) | contact_list_id | Today's default. The add-to-list loop guard (see Errors) only runs on this item_type.
-contact | none — contact_list_id is stored as 0 | Account-wide; not scoped to a list. Intended for "custom_field", "text_opt_out", and "email_unsubscribe" triggers.
+contact | none — contact_list_id is stored as 0 | Account-wide; not scoped to a list. Only for the "custom_field", "text_opt_out", and "email_unsubscribe" triggers.
 opportunity | stage_id | Requires account permission above the Standard role (perm > 250), otherwise 403.
 suite_party | suite_party_id | trigger_type is forced to "suite_party_joined" — do not send trigger_type for this item_type.
 
@@ -84,7 +84,7 @@ stop_ai_booking_agent³ | none — requires AI Booking Agent enabled | Yes | Yes
 
 #### Triggers (trigger_type)
 
-trigger_type | Required companion fields | Typical item_type | Notes
+trigger_type | Required companion fields | Allowed item_type | Notes
 --- | --- | --- | ---
 contact | delay_days, delay_hours, delay_min | contact_list | Fires when a contact is added to the list. Optionally accepts contact_trigger_hours (1/0) plus the contact_trigger_from_/contact_trigger_to_ hour/min/ampm window fields.
 recurring | recurring_day, recurring_hour, recurring_min, recurring_ampm | contact_list | No leading zeros. Optionally weekday_only can be set to "on".
@@ -421,6 +421,6 @@ HTTP | `message` | When
 422 | "Target stage not found." | template_type "move_opp_stage_delayed": target_stage_id doesn't belong to your account
 422 | "This action is only available for the Opportunity Stage Change trigger." | template_type "move_opp_stage_delayed" used with any trigger_type other than "opp_stage_change"
 422 | "Template not found." | template_type is one of the template-backed actions ("email", "series", "text", "social", "task", "opportunity" — it already passed the action allowlist above) but template_id doesn't resolve to a template of that type you can use (doesn't exist, wrong type, or not owned by your account)
-422 | "Failed to create automation." | POST with no id: trigger_type is missing or not one of the recognized values in the Triggers table. Also returned, with the same generic message, when trigger_type is "text_opt_out" or "email_unsubscribe" with scope="contact_list" and scope_contact_list_id is missing or doesn't belong to your account — that specific condition's message is not surfaced to the caller.
-422 | "Automation not found or update failed." | POST with an id (update): the automation doesn't exist/isn't yours, trigger_type is missing or not recognized, or (same as the create row above) a text_opt_out/email_unsubscribe scope="contact_list" save with a missing or unowned scope_contact_list_id
+422 | "Failed to create automation." | POST with no id: trigger_type is missing, not recognized, or not listed for the item_type in the Triggers table, an id the trigger watches isn't available to the automation's owner, or the trigger could not be checked. Also returned, with the same generic message, when trigger_type is "text_opt_out" or "email_unsubscribe" with scope="contact_list" and scope_contact_list_id is missing or doesn't belong to your account — that specific condition's message is not surfaced to the caller.
+422 | "Automation not found or update failed." | POST with an id (update): the automation doesn't exist/isn't yours, trigger_type is missing, not recognized, or not listed for the item_type, an id the trigger watches isn't available to the automation's owner, the trigger could not be checked, or (same as the create row above) a text_opt_out/email_unsubscribe scope="contact_list" save with a missing or unowned scope_contact_list_id
 
