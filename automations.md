@@ -28,7 +28,7 @@ watch_target_user_id | integer | no | Optional with "add_to_watchlist". Must be 
 ai_scheduler_contact_list_id | integer | cond. | Required when template_type is "ai_scheduling". The contact list backing the scheduler to book.
 ai_text_template_id | integer | cond. | Required when template_type is "ai_scheduling". Must contain the AI Booking Agent merge tag.
 
-`ai_scheduling` is additionally restricted by `trigger_type` — see the footnote on the [Actions](#actions-template_type) table below. This is a real, enforced restriction, unlike the general `item_type`/`trigger_type` note further down.
+`ai_scheduling` is additionally restricted by `trigger_type` — see the footnote on the [Actions](#actions-template_type) table below. This is an enforced restriction, in addition to the general `item_type`/`trigger_type` rule further down.
 ab_num_brands | integer | no | Optional with "ai_brand_matching". Clamped to 1-10; defaults to 3.
 ab_notify_inapp | boolean | no | Optional with "ai_brand_matching".
 ab_send_email | boolean | no | Optional with "ai_brand_matching".
@@ -52,7 +52,7 @@ suite_party | suite_party_id | trigger_type is forced to "suite_party_joined" �
 
 Two item_types visible in the VipeCloud web app are **not yet available** through this endpoint and return `501`: `email_parsed` (automations attached to an inbox-sync rule) and `fb_lead_ad` (automations attached to a Facebook Lead Ad form). Support is planned for a future API release.
 
-`item_type` is not cross-validated against `trigger_type` — the pairings in the Triggers table below reflect the supported/intended combinations (what the web app builds), not an enforced allowlist. Sending an unsupported pairing is not guaranteed to be rejected. **This general statement does not apply to `template_type` "ai_scheduling"**, which has its own real, enforced `trigger_type` restriction — see the footnote on the [Actions](#actions-template_type) table below.
+`trigger_type` must be one of the triggers listed for the `item_type` in the [Triggers](#triggers-trigger_type) table below, and every id the trigger watches (contact list, pipeline stage, date field, or suite/community) must be available to the automation's owner. Otherwise the request fails with 422. `template_type` "ai_scheduling" restricts `trigger_type` further — see the footnote on the [Actions](#actions-template_type) table below.
 
 #### Actions (template_type)
 
