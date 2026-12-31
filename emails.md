@@ -64,6 +64,16 @@ Contact list | `{"emails":"queue"}`
 Test filters | `{"original_list_contacts": 100, "filtered_list_contacts" : 15, "view_filtered_contacts" : link_to_system_generated_contact_list }`
 Scheduled email | `{"emails":"scheduled"}`
 
+An immediate send can return `status: error` with `send_outcome_unknown: true`. The email may have been delivered; do not retry automatically. This applies to a send to `emails` from a connected mailbox. The HTTP code is 200 and the text is in `error`:
+
+```json
+{
+  "status": "error",
+  "error": "Submission failed.",
+  "send_outcome_unknown": true
+}
+```
+
 Sample 422 responses:
 
 Sample response messages

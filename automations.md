@@ -28,7 +28,7 @@ watch_target_user_id | integer | no | Optional with "add_to_watchlist". Must be 
 ai_scheduler_contact_list_id | integer | cond. | Required when template_type is "ai_scheduling". The contact list backing the scheduler to book.
 ai_text_template_id | integer | cond. | Required when template_type is "ai_scheduling". Must contain the AI Booking Agent merge tag.
 
-`ai_scheduling` is additionally restricted by `trigger_type` — see the footnote on the [Actions](#actions-template_type) table below. This is a real, enforced restriction, unlike the general `item_type`/`trigger_type` note further down.
+`ai_scheduling` is additionally restricted by `trigger_type` — see the footnote on the [Actions](#actions-template_type) table below. This is an enforced restriction, in addition to the general `item_type`/`trigger_type` rule further down.
 ab_num_brands | integer | no | Optional with "ai_brand_matching". Clamped to 1-10; defaults to 3.
 ab_notify_inapp | boolean | no | Optional with "ai_brand_matching".
 ab_send_email | boolean | no | Optional with "ai_brand_matching".
@@ -46,13 +46,13 @@ trigger_type | enum | cond. | The firing condition. See [Triggers](#triggers-tri
 item_type | Required field | Notes
 --- | --- | ---
 contact_list (default) | contact_list_id | Today's default. The add-to-list loop guard (see Errors) only runs on this item_type.
-contact | none — contact_list_id is stored as 0 | Account-wide; not scoped to a list. Intended for "custom_field", "text_opt_out", and "email_unsubscribe" triggers.
+contact | none — contact_list_id is stored as 0 | Account-wide; not scoped to a list. For the "custom_field", "text_opt_out", and "email_unsubscribe" triggers.
 opportunity | stage_id | Requires account permission above the Standard role (perm > 250), otherwise 403.
 suite_party | suite_party_id | trigger_type is forced to "suite_party_joined" — do not send trigger_type for this item_type.
 
 Two item_types visible in the VipeCloud web app are **not yet available** through this endpoint and return `501`: `email_parsed` (automations attached to an inbox-sync rule) and `fb_lead_ad` (automations attached to a Facebook Lead Ad form). Support is planned for a future API release.
 
-`item_type` is not cross-validated against `trigger_type` — the pairings in the Triggers table below reflect the supported/intended combinations (what the web app builds), not an enforced allowlist. Sending an unsupported pairing is not guaranteed to be rejected. **This general statement does not apply to `template_type` "ai_scheduling"**, which has its own real, enforced `trigger_type` restriction — see the footnote on the [Actions](#actions-template_type) table below.
+`trigger_type` must fit the `item_type`: use one of the triggers listed for it in the [Triggers](#triggers-trigger_type) table below. Every id the trigger watches (contact list, pipeline stage, date field, or suite/community) must be available to the automation's owner. A trigger that belongs to a different `item_type`, or an id that is not available, fails with 422. `template_type` "ai_scheduling" restricts `trigger_type` further — see the footnote on the [Actions](#actions-template_type) table below.
 
 #### Actions (template_type)
 
@@ -64,7 +64,7 @@ email, series, text, social, task, opportunity | template_id | Yes | Yes | Yes |
 no_template | none | No | No | Yes | No
 cancel_email, cancel_text, cancel_series | template_ids (see above) — requires account permission above the Standard role (perm > 250) | Yes | Yes | Yes | Yes
 custom_field | action_custom_field_id, action_custom_field_value | Yes | Yes | Yes | Yes
-ai_scheduling² | ai_scheduler_contact_list_id, ai_text_template_id | Yes | Yes¹ | Yes | Yes
+ai_scheduling² | ai_scheduler_contact_list_id, ai_text_template_id | No | Yes¹ | Yes | Yes
 ai_brand_matching | none required (optional ab_num_brands/ab_notify_inapp/ab_send_email) | Yes | Yes¹ | No | No
 ai_contact_research | none required (optional acr_* fields) | Yes | Yes¹ | No | No
 add_to_list, remove_from_list | action_contact_list_id | Yes | Yes¹ | Yes | Yes
@@ -78,13 +78,13 @@ stop_ai_booking_agent³ | none — requires AI Booking Agent enabled | Yes | Yes
 
 ¹ **`template_id` presence quirk, item_type "contact_list" only:** the required-field check for this item_type does not inspect which action was requested — it requires `contact_list_id`, `template_type`, and `template_id` to all be present, with `template_id` exempted only for "cancel_*", "custom_field" and "stop_ai_booking_agent". So on "contact_list" (and only on "contact_list"), every action marked Yes¹ above requires a `template_id` key in the body even though the action doesn't use its value — send `"template_id": 0`. Omitting it returns the same 422 as omitting `contact_list_id`: `"Creating or updating an Automation requires a contact_list_id, template_type, and (template_id if not a cancel template_type or template_ids array if a cancel type)."` This does not apply on item_type "contact", "opportunity", or "suite_party".
 
-² **`ai_scheduling` trigger restriction (independent of `item_type`):** this action is only allowed when `trigger_type` is `"sign_up_form"` or `"scheduler_completion"` — the two AI-Scheduling-allowed trigger values reachable through this endpoint. (The underlying allowlist also includes `"email_parsed"` and `"fb_lead_ad"`, but the item_types those triggers belong to are not yet available through this endpoint — see the note under [item_type reference](#item_type-reference) above — so they aren't reachable here.) Any other `trigger_type` returns 422 with `"AI Scheduling is only allowed for the following trigger types: email_parsed, fb_lead_ad, sign_up_form, scheduler_completion"` — see [Errors](#errors). In practice this means item_type "suite_party" (`trigger_type` is always forced to `"suite_party_joined"`) and item_type "opportunity" using its typical `"opp_stage_change"` trigger cannot successfully create an `ai_scheduling` automation through this endpoint, even though both are marked "Yes" above (the action is offered; the trigger requirement is what rejects them) — only item_type "contact"/"contact_list" with `trigger_type` explicitly set to `"sign_up_form"` or `"scheduler_completion"` can.
+² **`ai_scheduling` trigger restriction (independent of `item_type`):** this action is only allowed when `trigger_type` is `"sign_up_form"` or `"scheduler_completion"` — the two AI-Scheduling-allowed trigger values reachable through this endpoint. (The underlying allowlist also includes `"email_parsed"` and `"fb_lead_ad"`, but the item_types those triggers belong to are not yet available through this endpoint — see the note under [item_type reference](#item_type-reference) above — so they aren't reachable here.) Any other `trigger_type` returns 422 with `"AI Scheduling is only allowed for the following trigger types: email_parsed, fb_lead_ad, sign_up_form, scheduler_completion"` — see [Errors](#errors). In practice this means item_type "suite_party" (`trigger_type` is always forced to `"suite_party_joined"`) and item_type "opportunity" (its only trigger is `"opp_stage_change"`) cannot successfully create an `ai_scheduling` automation through this endpoint, even though both are marked "Yes" above (the action is offered; the trigger requirement is what rejects them) — only item_type "contact_list" with `trigger_type` explicitly set to `"sign_up_form"` or `"scheduler_completion"` can. Item_type "contact" cannot, because neither trigger is listed for it in the [Triggers](#triggers-trigger_type) table.
 
 ³ **`stop_ai_booking_agent` (Cancel AI Booking Agent):** takes no fields and needs no `template_id` on any item_type, and works with any `trigger_type`. When the automation fires, it stops every active AI Booking Agent conversation with the contact (whichever user on the account started it) and cancels any Booking Agent runs still queued for that contact. Conversations that follow up on an already-booked meeting keep running. Returns 403 `"AI Booking Agent is not enabled"` if AI Booking Agent isn't enabled for the account.
 
 #### Triggers (trigger_type)
 
-trigger_type | Required companion fields | Typical item_type | Notes
+trigger_type | Required companion fields | Allowed item_type | Notes
 --- | --- | --- | ---
 contact | delay_days, delay_hours, delay_min | contact_list | Fires when a contact is added to the list. Optionally accepts contact_trigger_hours (1/0) plus the contact_trigger_from_/contact_trigger_to_ hour/min/ampm window fields.
 recurring | recurring_day, recurring_hour, recurring_min, recurring_ampm | contact_list | No leading zeros. Optionally weekday_only can be set to "on".
@@ -421,6 +421,6 @@ HTTP | `message` | When
 422 | "Target stage not found." | template_type "move_opp_stage_delayed": target_stage_id doesn't belong to your account
 422 | "This action is only available for the Opportunity Stage Change trigger." | template_type "move_opp_stage_delayed" used with any trigger_type other than "opp_stage_change"
 422 | "Template not found." | template_type is one of the template-backed actions ("email", "series", "text", "social", "task", "opportunity" — it already passed the action allowlist above) but template_id doesn't resolve to a template of that type you can use (doesn't exist, wrong type, or not owned by your account)
-422 | "Failed to create automation." | POST with no id: trigger_type is missing or not one of the recognized values in the Triggers table. Also returned, with the same generic message, when trigger_type is "text_opt_out" or "email_unsubscribe" with scope="contact_list" and scope_contact_list_id is missing or doesn't belong to your account — that specific condition's message is not surfaced to the caller.
-422 | "Automation not found or update failed." | POST with an id (update): the automation doesn't exist/isn't yours, trigger_type is missing or not recognized, or (same as the create row above) a text_opt_out/email_unsubscribe scope="contact_list" save with a missing or unowned scope_contact_list_id
+422 | "Failed to create automation." | POST with no id: trigger_type is missing, not recognized, or doesn't fit the item_type (see the Triggers table), an id the trigger watches isn't available to the automation's owner, or the trigger could not be checked. Also returned, with the same generic message, when trigger_type is "text_opt_out" or "email_unsubscribe" with scope="contact_list" and scope_contact_list_id is missing or doesn't belong to your account — that specific condition's message is not surfaced to the caller.
+422 | "Automation not found or update failed." | POST with an id (update): the automation doesn't exist/isn't yours, trigger_type is missing, not recognized, or doesn't fit the item_type, an id the trigger watches isn't available to the automation's owner, the trigger could not be checked, or (same as the create row above) a text_opt_out/email_unsubscribe scope="contact_list" save with a missing or unowned scope_contact_list_id
 
