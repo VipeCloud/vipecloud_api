@@ -4,6 +4,8 @@ Invite people to authorize you to post to their social accounts on their behalf.
 
 NOTE: This can be used as first time authorization AND refreshing existing authorization. 
 
+> **Role restrictions:** a user whose role does not include sending email (for example a Lead Capture Manager) gets `403` with the message "Your role does not include sending email to contacts.". Nothing is read, created or sent, and the request body is not stored.
+
 #### POST Social Connect
 
 ```

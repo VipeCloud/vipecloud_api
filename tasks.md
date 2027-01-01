@@ -1,5 +1,8 @@
 Tasks (POST)
 -------------
+
+> **Role restrictions:** users whose role does not include contacts (for example a Lead Capture Manager) get `403` with the message "Your role does not include this area." on this endpoint, whatever the method.
+
 Log a completed task.
 
 ```

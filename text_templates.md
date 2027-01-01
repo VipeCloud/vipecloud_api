@@ -2,6 +2,8 @@ Text Templates (POST / GET)
 -------------
 If you are migrating from another text sending provider and have more text templates than you can manually transfer over, you can import them using the /text_templates endpoint.
 
+> **Role restrictions:** for a user whose role is limited to lead sources (for example a Lead Capture Manager), updating a text template (`text_template_id` in the request) returns `403` "Automations your role cannot change use this. Ask an Admin to remove those automations first." while a teammate's Booking Agent automation texts from it. Nothing is changed. `503` means the check could not run: try again.
+
 ```
 POST /text_templates
 ``` 

@@ -86,6 +86,7 @@ Every user has one role in your account. `user_role` reports the role's access l
 `admin` | `Admin` | Everything, including billing and managing users.
 `admin_no_billing` | `Admin` | Everything except billing and granting Admin Access.
 `member` | `Member` | Works their own records and sees their team's.
+`lead_capture_manager` | `Member` | Sets up sign-up forms, schedulers, email parsing and Facebook Lead Ads. Cannot email, text or otherwise contact contacts, and cannot open contact records. Sees totals plus the most recent lead records (3 unless an Admin sets another number). Its automations are limited to lead-source triggers and steps that do not contact anyone. See [Role restrictions](#role-restrictions).
 `read_only` | `Member` | Sees their team's records but cannot change anything. Does not use a paid seat. Their API key can read but not change anything; see Read-only API keys below.
 
 #### Read-only API keys
@@ -96,6 +97,15 @@ A Read-only user's API key can read data but cannot change it. These requests re
 - `/tasks`, whatever the method, because it always logs a new task.
 - `GET /me`, `GET /users` or `GET /users/:id` with an `activation_link` parameter, whatever its value (even `false` or `0`). Creating an activation link resets the user's activation and returns a link that sets their password, so it counts as a change. Leave the parameter out when you use a Read-only key.
 - The v3.0 API used by the Zapier integration, except the calls that only read data (such as getting contact lists, custom fields, pipelines and pipeline stages), whatever the method.
+
+#### Role restrictions
+
+Some roles, such as Lead Capture Manager, do not include every area. With such a user's API key:
+
+- Users whose role does not include contacts or CRM records get `403` with the message "Your role does not include this area." on every request to `/contacts`, `/contact_lists`, `/unsubscribes` and `/tasks`. The v3.0 API used by the Zapier integration refuses its contact and opportunity calls the same way.
+- Sending is refused with `403` when the role does not include it: `POST /emails` and `POST /social_connect` ("Your role does not include sending email to contacts."), `POST /texts` ("Your role does not include sending texts to contacts.") and launching a series through the v3.0 API used by the Zapier integration ("Your role does not include sending to lists or series."). Nothing is sent and the request body is not stored.
+- Automations are limited to lead-source triggers and steps that do not contact anyone; other creates and updates get `403` with the role's message. See [Automations](automations.md).
+- `GET /sign_up_forms/:id/data` returns only the form's most recent submissions; see [Sign Up Forms](sign_up_forms.md).
 
 #### Activation links
 
@@ -218,7 +228,7 @@ Attribute | Type | Required | Description
 first_name | string | **yes** | First name of the new user
 last_name | string | **yes** | Last name of the new user
 email | string | **yes** | Email address, including a full domain such as `name@example.com` (must be unique across all VipeCloud accounts)
-user_role | enum | no | The role for the new user: `Member` (or `member`) or `read_only` (see [Roles](#roles)). Default: `Member`. `Admin`, `admin` and `admin_no_billing` are refused with `403`; any other value is refused with `422`.
+user_role | enum | no | The role for the new user: `Member` (or `member`), `lead_capture_manager` or `read_only` (see [Roles](#roles)). Default: `Member`. `Admin`, `admin` and `admin_no_billing` are refused with `403`; any other value is refused with `422`.
 company | string | no | Company name. For non-agency accounts, defaults to the account owner's company name. For agency accounts, this will be blank if not provided.
 phone_office | string | no | Office phone number
 mobile_phone | string | no | Mobile phone number
@@ -327,7 +337,7 @@ Status | Message | Description
 422 | "Invalid email address provided." | The email format is invalid, including an address without a full domain (for example `name@example`)
 422 | "This email belongs to a deleted user within your account." | The email was previously used by a deleted user in your account
 422 | "This email is unavailable. Please contact support." | The email is in use by another account or is otherwise unavailable
-422 | "Invalid user_role. Use Member or read_only." | `user_role` is not one of the accepted values (see the `user_role` row above)
+422 | "Invalid user_role. Use Member, lead_capture_manager or read_only." | `user_role` is not one of the accepted values (see the `user_role` row above)
 422 | "You don't have enough seats available for this product." | No paid user seat is free. A `read_only` user takes no paid seat, so it can usually still be added; this message is returned for `read_only` too when your plan's user limit has also been reached.
 422 | "Your plan has reached its user limit. Upgrade to add more users." | `user_role` is `read_only` and your plan already has the most users it allows. Read-only users take no paid seat but still count toward this limit.
 422 | "FSE Solo includes one user. Upgrade to FSE Team to add users." | Your account is on FSE Solo, which includes exactly one user, and that user already exists. Upgrade to FSE Team to add users.

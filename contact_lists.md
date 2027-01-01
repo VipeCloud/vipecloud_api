@@ -1,6 +1,8 @@
 Contact Lists (POST / GET)
 -------------------------------------
 
+> **Role restrictions:** users whose role does not include contacts (for example a Lead Capture Manager) get `403` with the message "Your role does not include this area." on this endpoint, whatever the method.
+
 #### Create new / update existing Contact List in VipeCloud
 ```
 POST /contact_lists(/:id)
