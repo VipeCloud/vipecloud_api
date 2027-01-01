@@ -4,6 +4,8 @@ Create, update, and retrieve Series Templates from your user accounts. Use in co
 
 #### POST Series Template
 
+> **Role restrictions:** for a user whose role is limited to lead sources (for example a Lead Capture Manager), updating a series template (`POST /series_templates/:id`) returns `403` "Automations your role cannot change use this. Ask an Admin to remove those automations first." while a teammate's automation that the role may not change launches it. Nothing is changed. `503` means the check could not run: try again.
+
 Attribute | type | required | description 
 --- | --- | --- | --- 
 title | string | yes | The title of your series template
